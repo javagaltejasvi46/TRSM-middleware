@@ -167,7 +167,7 @@ export const TraceExplorer: React.FC<TraceExplorerProps> = ({ events, selectedEv
                   <span
                     aria-hidden="true"
                     className={dotTone(evt.policy_decision) || 'icon-chip'}
-                    style={{ flexShrink: 0, width: 28, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 9999, zIndex: 1, padding: 0, background: dotTone(evt.policy_decision) ? undefined : '#ffffff' }}
+                    style={{ flexShrink: 0, width: 28, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 9999, zIndex: 1, padding: 0, background: dotTone(evt.policy_decision) ? undefined : 'var(--surface)' }}
                   >
                     <Icon size={13} />
                   </span>
@@ -178,7 +178,7 @@ export const TraceExplorer: React.FC<TraceExplorerProps> = ({ events, selectedEv
                       flex: 1,
                       minWidth: 0,
                       padding: '9px 11px',
-                      background: selected ? 'var(--accent-soft)' : '#ffffff',
+                      background: selected ? 'var(--accent-soft)' : 'var(--surface)',
                       // Per-side colours (no shorthand) so the flagged left edge never conflicts on re-render.
                       borderTopColor: edge,
                       borderRightColor: edge,

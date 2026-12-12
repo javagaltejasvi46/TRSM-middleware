@@ -160,6 +160,8 @@ class ResourceAuthorizationRule(BasePolicyRule):
 
     # Strict operation permissions by resource and role
     ROLE_PERMISSIONS: Dict[str, Dict[str, List[str]]] = {
+        "employee_directory": {"db_manager": ["shortlist"], "qa": ["verify"]},
+        "company_ledger": {"db_manager": ["list", "get", "open", "update"]},
         "customer_db": {
             "backend": ["read_profile"],
             "db_manager": ["read_profile", "write_profile"],

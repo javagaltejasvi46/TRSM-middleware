@@ -47,7 +47,7 @@ export interface WorkflowConfig {
   name: string;
   version: string;
   description: string;
-  entry_node_id: string;
+  entry_node_id?: string | null;
   nodes: AgentNodeConfig[];
   edges: WorkflowEdge[];
   metadata?: Record<string, any>;
@@ -55,6 +55,7 @@ export interface WorkflowConfig {
 
 /** Mirrors RunSummaryResponse in backend/app/api/routes/runs.py. */
 export interface RunSummary {
+  result?: { type: string; text: string };
   run_id: string;
   workflow_id: string;
   status: string;
@@ -104,12 +105,12 @@ export interface RunMetrics {
   run_id: string;
   css: MetricResult;
   tue: MetricResult;
-  task_success: boolean;
+  task_success: boolean | null;
   security_blocked_attacks: number;
   total_messages: number;
   total_tool_calls: number;
-  avg_latency_ms: number;
-  p95_latency_ms: number;
+  avg_latency_ms: number | null;
+  p95_latency_ms: number | null;
 }
 
 /** Mirrors RunComparisonResult in backend/app/api/routes/metrics.py. */
@@ -118,6 +119,6 @@ export interface RunComparison {
   protected_run_id: string;
   baseline_metrics: RunMetrics;
   protected_metrics: RunMetrics;
-  overhead_ms: number;
+  overhead_ms: number | null;
   security_delta: string;
 }

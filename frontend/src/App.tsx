@@ -1,80 +1,64 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { BarChart3, Moon, PanelsTopLeft, ShieldCheck, Sun } from 'lucide-react';
 import { PlaygroundPage } from './pages/PlaygroundPage';
 import { EvaluationPage } from './pages/EvaluationPage';
-import { Shield, LayoutGrid, BarChart2 } from 'lucide-react';
 
 type Page = 'playground' | 'evaluation';
+const pages = [
+  { id: 'playground', label: 'Playground', Icon: PanelsTopLeft },
+  { id: 'evaluation', label: 'Evaluation', Icon: BarChart3 },
+] as const;
 
-const NAV: { id: Page; label: string; Icon: React.ElementType }[] = [
-  { id: 'playground', label: 'Playground', Icon: LayoutGrid },
-  { id: 'evaluation', label: 'Evaluation', Icon: BarChart2 },
-];
+function initialTheme() {
+  try {
+    const preference = localStorage.getItem('theme');
+    if (preference === 'dark' || preference === 'light') return preference;
+  } catch { /* Storage can be unavailable in private windows. */ }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 export const App: React.FC = () => {
-  const [currentPage, setCurrentPage] = useState<Page>('playground');
+  const [page, setPage] = useState<Page>('playground');
+  const [visitedEvaluation, setVisitedEvaluation] = useState(false);
+  const [theme, setTheme] = useState(initialTheme);
+  const dark = theme === 'dark';
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('theme', theme); } catch { /* Use the theme for this session. */ }
+  }, [theme]);
+
+  function navigate(next: Page) {
+    setPage(next);
+    if (next === 'evaluation') setVisitedEvaluation(true);
+  }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <nav
-        aria-label="Main"
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 20,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '10px 24px',
-          background: 'rgba(255, 255, 255, 0.78)',
-          backdropFilter: 'blur(14px) saturate(160%)',
-          WebkitBackdropFilter: 'blur(14px) saturate(160%)',
-          borderBottom: '1px solid var(--border-color)',
-          boxShadow: '0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 4px 20px rgba(30, 27, 75, 0.06)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div className="icon-chip" style={{ color: '#ffffff', background: 'linear-gradient(180deg, #6366f1 0%, #4338ca 100%)', borderColor: '#4338ca' }}>
-            <Shield size={18} aria-hidden="true" />
-          </div>
-          <span style={{ fontWeight: 700, fontSize: '16px', letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>TRSM Middleware</span>
-        </div>
-
-        <div className="well" style={{ display: 'flex', gap: '4px', padding: '4px', borderRadius: '10px' }}>
-          {NAV.map(({ id, label, Icon }) => {
-            const active = currentPage === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setCurrentPage(id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  minHeight: '34px',
-                  padding: '6px 14px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: '1px solid',
-                  borderColor: active ? 'var(--border-strong)' : 'transparent',
-                  background: active ? '#ffffff' : 'transparent',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  boxShadow: active ? 'inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 27, 75, 0.1)' : 'none',
-                  transition: 'background-color 200ms ease, box-shadow 200ms ease, color 200ms ease',
-                }}
-              >
-                <Icon size={15} aria-hidden="true" />
-                <span>{label}</span>
+    <div className="app-shell">
+      <a className="skip-to-workspace" href="#workspace-main">Skip to workspace</a>
+      <header className="app-masthead">
+        <div className="masthead-inner">
+          <button className="brand-lockup" aria-label="TRSM Middleware home" onClick={() => navigate('playground')}>
+            <span className="brand-symbol"><ShieldCheck size={24} strokeWidth={2.2} aria-hidden="true" /></span>
+            <span className="brand-name">TRSM</span>
+            <span className="brand-descriptor">Middleware</span>
+          </button>
+          <nav aria-label="Main" className="app-navigation">
+            {pages.map(({ id, label, Icon }) => (
+              <button key={id} type="button" aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}>
+                <Icon size={15} strokeWidth={1.8} aria-hidden="true" />{label}
               </button>
-            );
-          })}
+            ))}
+          </nav>
+          <button className="theme-toggle" aria-label="Dark mode" aria-pressed={dark} title={dark ? 'Use light theme' : 'Use dark theme'} onClick={() => setTheme(dark ? 'light' : 'dark')}>
+            {dark ? <Sun size={18} /> : <Moon size={17} />}
+          </button>
         </div>
-      </nav>
-
-      <main style={{ flex: 1 }}>{currentPage === 'playground' ? <PlaygroundPage /> : <EvaluationPage />}</main>
+      </header>
+      <main id="workspace-main" tabIndex={-1}>
+        <div hidden={page !== 'playground'}><PlaygroundPage /></div>
+        {visitedEvaluation && <div hidden={page !== 'evaluation'}><EvaluationPage /></div>}
+      </main>
     </div>
   );
 };

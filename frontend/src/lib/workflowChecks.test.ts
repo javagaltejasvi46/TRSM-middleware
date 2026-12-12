@@ -10,11 +10,9 @@ describe('runPreChecks', () => {
     expect(runPreChecks(defaultWorkflow())).toEqual({ errors: [], warnings: [] });
   });
 
-  it('flags an empty workflow and a missing entry node', () => {
-    const empty = runPreChecks({ ...defaultWorkflow(), nodes: [], entry_node_id: '' });
-    expect(empty.errors).toEqual(expect.arrayContaining(['Add at least one agent node.', 'Choose an entry node.']));
-    const missing = runPreChecks({ ...defaultWorkflow(), entry_node_id: 'nope' });
-    expect(missing.errors.join(' ')).toMatch(/Entry node "nope"/);
+  it('flags an empty workflow', () => {
+    const empty = runPreChecks({ ...defaultWorkflow(), nodes: [] });
+    expect(empty.errors).toEqual(['Add at least one agent node.']);
   });
 
   it('flags duplicate node IDs', () => {

@@ -55,7 +55,7 @@ const CopyId: React.FC<{ value: string; label: string }> = ({ value, label }) =>
           () => undefined,
         );
       }}
-      style={{ display: 'inline-flex', verticalAlign: 'middle', marginLeft: 4, padding: 3, border: '1px solid var(--border-color)', borderRadius: 6, background: '#ffffff', color: 'var(--text-secondary)', cursor: 'pointer' }}
+      style={{ display: 'inline-flex', verticalAlign: 'middle', marginLeft: 4, padding: 3, border: '1px solid var(--border-color)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text-secondary)', cursor: 'pointer' }}
     >
       {copied ? <Check size={11} aria-hidden="true" /> : <Copy size={11} aria-hidden="true" />}
     </button>

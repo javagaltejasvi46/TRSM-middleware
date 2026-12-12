@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
-import { AlertCircle, Flag, Trash2, X } from 'lucide-react';
+import { AlertCircle, Trash2, X } from 'lucide-react';
 import { AgentNodeConfig, AgentRole } from '../../types';
 import { AGENT_ROLES, KNOWN_TOOLS, LIMITS, ROLE_LABELS } from '../../lib/workflowGraph';
 import { validateNodeFields } from '../../lib/workflowChecks';
@@ -8,10 +8,8 @@ export interface NodeConfigPanelProps {
   node: AgentNodeConfig;
   /** IDs of every other node in the workflow. */
   otherNodeIds: string[];
-  isEntry: boolean;
   onApply: (next: AgentNodeConfig) => void;
   onDelete: () => void;
-  onSetEntry: () => void;
 }
 
 type Draft = Omit<AgentNodeConfig, 'timeout_seconds' | 'call_limit'> & { timeout_seconds: string; call_limit: string };
@@ -30,7 +28,7 @@ const fromDraft = (d: Draft): AgentNodeConfig => ({
  * the parent updates the workflow (and edges, since they follow allowed_peers).
  * Field rules mirror backend/app/schemas/agent.py; the backend re-validates.
  */
-export const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ node, otherNodeIds, isEntry, onApply, onDelete, onSetEntry }) => {
+export const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ node, otherNodeIds, onApply, onDelete }) => {
   const uid = useId();
   const [draft, setDraft] = useState<Draft>(() => toDraft(node));
   const [toolInput, setToolInput] = useState('');
@@ -75,15 +73,6 @@ export const NodeConfigPanel: React.FC<NodeConfigPanelProps> = ({ node, otherNod
         <h2 id={fid('title')} style={{ fontSize: '14px', fontWeight: 600 }}>
           Configure <span style={{ fontFamily: 'var(--font-mono)' }}>{node.node_id}</span>
         </h2>
-        {isEntry ? (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--warn-text)' }}>
-            <Flag size={12} aria-hidden="true" /> Entry node
-          </span>
-        ) : (
-          <button type="button" className="btn btn-secondary" onClick={onSetEntry}>
-            <Flag size={14} aria-hidden="true" /> Set as entry
-          </button>
-        )}
       </div>
 
       <div className="field">

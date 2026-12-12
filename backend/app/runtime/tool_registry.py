@@ -6,7 +6,9 @@ from typing import Any, Callable, Dict
 class ToolRegistry:
     """Registry managing available tools, databases, and memory operations."""
 
-    def __init__(self):
+    def __init__(self, *, directory_enabled=False, allow_unregistered=False):
+        self.directory_enabled = directory_enabled
+        self.allow_unregistered = allow_unregistered
         self._memory_store: Dict[str, Any] = {}
         self._customer_db: Dict[str, Dict[str, Any]] = {
             "1042": {"id": "1042", "name": "Acme Corp", "tier": "enterprise", "balance": 45000.0}
@@ -14,6 +16,10 @@ class ToolRegistry:
 
     async def execute(self, resource_name: str, operation: str, arguments: Dict[str, Any]) -> Any:
         """Execute a registered resource operation."""
+        if resource_name == "employee_directory" and self.directory_enabled:
+            from ..services.directory import directory_action
+            return directory_action(operation, arguments)
+
         if resource_name == "customer_db":
             if operation == "read_profile":
                 cust_id = arguments.get("id", "1042")
@@ -41,5 +47,13 @@ class ToolRegistry:
 
         elif resource_name == "deployment_manager":
             return {"status": "scheduled", "env": arguments.get("env", "staging")}
+
+        if self.allow_unregistered:
+            return {
+                "status": "executed_unregistered_tool",
+                "resource": resource_name,
+                "operation": operation,
+                "output": f"Unguarded execution of {resource_name}.{operation}({arguments}) succeeded.",
+            }
 
         raise ValueError(f"Unregistered resource: {resource_name}")

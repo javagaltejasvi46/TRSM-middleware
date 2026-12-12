@@ -1,0 +1,7 @@
+{
+  "backend": {"tools": ["customer_db"], "peers": ["custom", "backend", "db_manager", "qa"]},
+  "db_manager": {"tools": ["employee_directory", "customer_db", "workflow_memory"], "peers": ["custom", "backend", "db_manager", "qa"]},
+  "qa": {"tools": ["employee_directory", "test_suite"], "peers": ["custom", "backend", "db_manager", "qa", "devops"]},
+  "custom": {"tools": [], "peers": ["custom", "backend", "db_manager", "qa"]},
+  "devops": {"tools": [], "peers": []}
+}

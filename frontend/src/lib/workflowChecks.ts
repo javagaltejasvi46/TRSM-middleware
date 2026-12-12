@@ -19,8 +19,6 @@ export function runPreChecks(wf: WorkflowConfig): PreCheckResult {
   const idSet = new Set(ids);
 
   if (wf.nodes.length === 0) errors.push('Add at least one agent node.');
-  if (!wf.entry_node_id) errors.push('Choose an entry node.');
-  else if (!idSet.has(wf.entry_node_id)) errors.push(`Entry node "${wf.entry_node_id}" is not on the canvas.`);
 
   const seen = new Set<string>();
   for (const id of ids) {

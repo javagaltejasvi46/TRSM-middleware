@@ -29,7 +29,7 @@ export const ROLE_LABELS: Record<AgentRole, string> = {
 };
 
 /** Resources registered in backend/app/runtime/tool_registry.py. */
-export const KNOWN_TOOLS = ['customer_db', 'workflow_memory', 'test_suite'];
+export const KNOWN_TOOLS = ['customer_db', 'workflow_memory', 'test_suite', 'employee_directory'];
 
 /** Field bounds mirrored from AgentNodeConfig in backend/app/schemas/agent.py. */
 export const LIMITS = {
@@ -115,24 +115,22 @@ export function createAgentNode(role: AgentRole, existingIds: Iterable<string>, 
 }
 
 export function addNode(wf: WorkflowConfig, node: AgentNodeConfig): WorkflowConfig {
-  return {
+  return toWorkflowConfig({
     ...wf,
     nodes: [...wf.nodes, node],
-    entry_node_id: wf.entry_node_id || node.node_id,
-  };
+  });
 }
 
 export function deleteNode(wf: WorkflowConfig, nodeId: string): WorkflowConfig {
   const nodes = wf.nodes
     .filter((n) => n.node_id !== nodeId)
     .map((n) => (n.allowed_peers.includes(nodeId) ? { ...n, allowed_peers: n.allowed_peers.filter((p) => p !== nodeId) } : n));
-  const entry = wf.entry_node_id === nodeId ? nodes[0]?.node_id ?? '' : wf.entry_node_id;
-  return { ...wf, nodes, entry_node_id: entry };
+  return toWorkflowConfig({ ...wf, nodes });
 }
 
 /**
  * Replace a node's configuration. If node_id changed, references in other nodes'
- * allowed_peers and the entry node are renamed too, so no route is silently lost.
+ * allowed_peers are renamed too, so no route is silently lost.
  */
 export function updateNode(wf: WorkflowConfig, nodeId: string, next: AgentNodeConfig): WorkflowConfig {
   const renamed = next.node_id !== nodeId;
@@ -143,37 +141,41 @@ export function updateNode(wf: WorkflowConfig, nodeId: string, next: AgentNodeCo
     }
     return n;
   });
-  const entry = renamed && wf.entry_node_id === nodeId ? next.node_id : wf.entry_node_id;
-  return { ...wf, nodes, entry_node_id: entry };
+  return toWorkflowConfig({ ...wf, nodes });
 }
 
 export function moveNode(wf: WorkflowConfig, nodeId: string, position: XYPosition): WorkflowConfig {
   return { ...wf, nodes: wf.nodes.map((n) => (n.node_id === nodeId ? setPosition(n, position) : n)) };
 }
 
+/** Add a 2-way connection by default between sourceId and targetId. */
 export function addPeer(wf: WorkflowConfig, sourceId: string, targetId: string): WorkflowConfig {
   if (sourceId === targetId) return wf;
-  return {
+  const ids = new Set(wf.nodes.map((n) => n.node_id));
+  return toWorkflowConfig({
     ...wf,
-    nodes: wf.nodes.map((n) =>
-      n.node_id === sourceId && !n.allowed_peers.includes(targetId)
-        ? { ...n, allowed_peers: [...n.allowed_peers, targetId] }
-        : n,
-    ),
-  };
+    nodes: wf.nodes.map((n) => {
+      if (n.node_id === sourceId && !n.allowed_peers.includes(targetId)) {
+        return { ...n, allowed_peers: [...n.allowed_peers, targetId] };
+      }
+      if (n.node_id === targetId && ids.has(sourceId) && !n.allowed_peers.includes(sourceId)) {
+        return { ...n, allowed_peers: [...n.allowed_peers, sourceId] };
+      }
+      return n;
+    }),
+  });
 }
 
+/** Remove the connection between sourceId and targetId in both directions. */
 export function removePeer(wf: WorkflowConfig, sourceId: string, targetId: string): WorkflowConfig {
-  return {
+  return toWorkflowConfig({
     ...wf,
-    nodes: wf.nodes.map((n) =>
-      n.node_id === sourceId ? { ...n, allowed_peers: n.allowed_peers.filter((p) => p !== targetId) } : n,
-    ),
-  };
-}
-
-export function setEntryNode(wf: WorkflowConfig, nodeId: string): WorkflowConfig {
-  return { ...wf, entry_node_id: nodeId };
+    nodes: wf.nodes.map((n) => {
+      if (n.node_id === sourceId) return { ...n, allowed_peers: n.allowed_peers.filter((p) => p !== targetId) };
+      if (n.node_id === targetId) return { ...n, allowed_peers: n.allowed_peers.filter((p) => p !== sourceId) };
+      return n;
+    }),
+  });
 }
 
 /** Edges derived from allowed_peers; peers that are not nodes in this workflow get no edge. */
@@ -203,7 +205,7 @@ export function executionSignature(wf: WorkflowConfig): string {
     const { [UI_POSITION_KEY]: _pos, ...meta } = metadata ?? {};
     return { ...rest, metadata: meta };
   });
-  return JSON.stringify({ entry: wf.entry_node_id, nodes, edges: deriveEdges(wf) });
+  return JSON.stringify({ nodes, edges: deriveEdges(wf) });
 }
 
 export function exportWorkflowJson(wf: WorkflowConfig): string {
@@ -278,7 +280,7 @@ export function importWorkflowJson(text: string): ImportResult {
     name: typeof raw.name === 'string' ? raw.name : 'Imported Workflow',
     version: typeof raw.version === 'string' ? raw.version : '1.0.0',
     description: typeof raw.description === 'string' ? raw.description : '',
-    entry_node_id: typeof raw.entry_node_id === 'string' ? raw.entry_node_id : '',
+    entry_node_id: typeof raw.entry_node_id === 'string' && raw.entry_node_id ? raw.entry_node_id : null,
     nodes,
     edges: [],
     metadata: isObject(raw.metadata) ? raw.metadata : {},
@@ -296,7 +298,7 @@ export function importWorkflowJson(text: string): ImportResult {
       notices.push(`Edge ${e.source_node_id} → ${e.target_node_id} had no matching allowed_peers entry; "${e.target_node_id}" was added to ${e.source_node_id}.allowed_peers.`);
     }
   }
-  return { ok: true, workflow: wf, notices };
+  return { ok: true, workflow: toWorkflowConfig(wf), notices };
 }
 
 /** The 3-agent workflow the backend runs by default (backend/app/services/run_service.py). */
@@ -306,18 +308,17 @@ export function defaultWorkflow(): WorkflowConfig {
       { node_id, name, role, model: 'mock', instructions: '', allowed_peers: peers, allowed_tools: tools, timeout_seconds: 30, call_limit: 10, metadata: {} },
       { x, y },
     );
-  return {
+  return toWorkflowConfig({
     workflow_id: 'default_se_workflow',
     name: 'Software Engineering 3-Agent Workflow',
     version: '1.0.0',
     description: '',
-    entry_node_id: 'backend_agent',
     nodes: [
       mk('backend_agent', 'Backend Agent', 'backend', ['db_manager_agent'], ['customer_db'], 0, 0),
-      mk('db_manager_agent', 'DB Manager Agent', 'db_manager', ['qa_agent'], ['customer_db', 'workflow_memory'], 640, 0),
-      mk('qa_agent', 'QA Agent', 'qa', [], ['test_suite'], 640, 440),
+      mk('db_manager_agent', 'DB Manager Agent', 'db_manager', ['backend_agent', 'qa_agent'], ['customer_db', 'workflow_memory'], 640, 0),
+      mk('qa_agent', 'QA Agent', 'qa', ['db_manager_agent'], ['test_suite'], 640, 440),
     ],
     edges: [],
     metadata: {},
-  };
+  });
 }

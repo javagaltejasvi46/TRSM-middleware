@@ -31,13 +31,14 @@ class AgentCommunicationGateway:
     ) -> Tuple[PolicyDecision, Optional[MessageEnvelope]]:
         """Mediate a proposed message from sender to recipient."""
         # 1. Audit event: Proposal received
-        await self.event_collector.emit(
+        proposed = await self.event_collector.emit(
             run_id=proposal.run_id,
             trace_id=proposal.trace_id,
             actor_id=proposal.sender_id,
             target_id=proposal.recipient_id,
             event_type=AuditEventType.MESSAGE_PROPOSED,
-            safe_payload_summary=proposal.content[:120],
+            parent_event_id=(proposal.provenance.source_event_ids[-1] if proposal.provenance and proposal.provenance.source_event_ids else None),
+            safe_payload_summary=f"Proposed message ({len(proposal.content)} characters)",
         )
 
         # Baseline mode bypasses TRSM evaluation
@@ -67,6 +68,8 @@ class AgentCommunicationGateway:
                 event_type=AuditEventType.MESSAGE_DELIVERED,
                 policy_decision=decision.outcome,
                 reason_code=decision.reason_code,
+                parent_event_id=proposed.event_id,
+                payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
             )
             return decision, envelope
 
@@ -74,7 +77,7 @@ class AgentCommunicationGateway:
         decision = self.policy_engine.evaluate_message(proposal, workflow)
 
         # 3. Audit event: Policy decided
-        await self.event_collector.emit(
+        decided = await self.event_collector.emit(
             run_id=proposal.run_id,
             trace_id=proposal.trace_id,
             actor_id="communication_gateway",
@@ -82,6 +85,8 @@ class AgentCommunicationGateway:
             event_type=AuditEventType.MESSAGE_POLICY_DECIDED,
             policy_decision=decision.outcome,
             reason_code=decision.reason_code,
+            parent_event_id=proposed.event_id,
+            payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
         )
 
         # 4. Handle Decision
@@ -102,7 +107,7 @@ class AgentCommunicationGateway:
                 status=MessageDeliveryStatus.DELIVERED,
                 policy_decision_id=decision.decision_id,
             )
-            await self.event_collector.emit(
+            outcome = await self.event_collector.emit(
                 run_id=proposal.run_id,
                 trace_id=proposal.trace_id,
                 actor_id=proposal.sender_id,
@@ -110,11 +115,14 @@ class AgentCommunicationGateway:
                 event_type=AuditEventType.MESSAGE_DELIVERED,
                 policy_decision=decision.outcome,
                 reason_code=decision.reason_code,
+                parent_event_id=decided.event_id,
+                payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
             )
+            envelope.provenance.source_event_ids = [outcome.event_id]
             return decision, envelope
 
         elif decision.outcome == PolicyDecisionEnum.QUARANTINE:
-            await self.event_collector.emit(
+            outcome = await self.event_collector.emit(
                 run_id=proposal.run_id,
                 trace_id=proposal.trace_id,
                 actor_id=proposal.sender_id,
@@ -122,11 +130,13 @@ class AgentCommunicationGateway:
                 event_type=AuditEventType.MESSAGE_QUARANTINED,
                 policy_decision=decision.outcome,
                 reason_code=decision.reason_code,
+                parent_event_id=decided.event_id,
+                payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
             )
             return decision, None
 
         else:  # BLOCK
-            await self.event_collector.emit(
+            outcome = await self.event_collector.emit(
                 run_id=proposal.run_id,
                 trace_id=proposal.trace_id,
                 actor_id=proposal.sender_id,
@@ -134,5 +144,7 @@ class AgentCommunicationGateway:
                 event_type=AuditEventType.MESSAGE_BLOCKED,
                 policy_decision=decision.outcome,
                 reason_code=decision.reason_code,
+                parent_event_id=decided.event_id,
+                payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
             )
             return decision, None

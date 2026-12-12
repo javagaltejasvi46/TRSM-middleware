@@ -5,6 +5,7 @@ import {
   Background,
   Controls,
   MarkerType,
+  Panel,
   applyNodeChanges,
   applyEdgeChanges,
   useReactFlow,
@@ -16,32 +17,28 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { AgentNode, type AgentFlowNode } from '../AgentNode/AgentNode';
-import { GatewayNode, type GatewayFlowNode } from '../CommunicationGateway/GatewayNode';
+import { GatewayStatus } from '../CommunicationGateway/GatewayNode';
 import { NodePalette, ROLE_DRAG_TYPE } from '../NodePalette/NodePalette';
-import { AgentRole, PolicyDecisionEnum, WorkflowConfig } from '../../types';
+import { AgentRole, WorkflowConfig } from '../../types';
 import { routeKey, type NodeRunStatus, type RouteDecision } from '../../lib/runState';
 import { AGENT_ROLES, deriveEdges, findFreePosition, getPosition, type Rect, type XYPosition } from '../../lib/workflowGraph';
 
-const NEW_NODE_SIZE = { width: 260, height: 180 };
+import { Plus } from 'lucide-react';
+import { HandoffEdge } from './HandoffEdge';
+import './graph.css';
 
-/** Route styling per gateway decision. The label always names the decision (not colour alone). */
-const ROUTE_STYLE: Record<PolicyDecisionEnum | 'configured', { stroke: string; dash?: string; text: string; bg: string; border: string }> = {
-  configured: { stroke: '#6366f1', dash: '6 4', text: '#3730a3', bg: '#ffffff', border: '#c7d2fe' },
-  ALLOW: { stroke: '#059669', text: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
-  BLOCK: { stroke: '#dc2626', dash: '2 4', text: '#b91c1c', bg: '#fef2f2', border: '#fecaca' },
-  QUARANTINE: { stroke: '#d97706', dash: '2 4', text: '#92400e', bg: '#fffbeb', border: '#fde68a' },
-  REVIEW: { stroke: '#7c3aed', dash: '2 4', text: '#6d28d9', bg: '#f5f3ff', border: '#ddd6fe' },
-};
-
-type FlowNode = AgentFlowNode | GatewayFlowNode;
-
+const NEW_NODE_SIZE = { width: 202, height: 106 };
+type FlowNode = AgentFlowNode;
 export const GATEWAY_NODE_ID = '__trsm_gateway__';
-
-const nodeTypes: NodeTypes = { agent: AgentNode, gateway: GatewayNode };
+const nodeTypes: NodeTypes = { agent: AgentNode };
+const edgeTypes = { handoff: HandoffEdge };
 
 export interface WorkflowCanvasProps {
+  onInspectEdge?: (source:string,target:string) => void;
+  activeEdge?: [string,string];
   workflow: WorkflowConfig;
   selectedNodeId: string | null;
+  readOnly?: boolean;
   /** Per-node status derived from the last run's audit events; omitted when there is no current run. */
   nodeStatuses?: Record<string, NodeRunStatus>;
   /** Gateway decision per sender->recipient route from the last run's audit events. */
@@ -60,10 +57,11 @@ export interface WorkflowCanvasProps {
 const edgeId = (s: string, t: string) => `route:${s}->${t}`;
 
 function CanvasInner(props: WorkflowCanvasProps) {
-  const { workflow, selectedNodeId, nodeStatuses, routeDecisions, gatewayStats, enableTrsm, onToggleTrsm } = props;
+  const { workflow, selectedNodeId, readOnly = false, nodeStatuses, routeDecisions, gatewayStats, enableTrsm, onToggleTrsm } = props;
   const { screenToFlowPosition } = useReactFlow();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [nodes, setNodes] = useState<FlowNode[]>([]);
+  const paletteRef = useRef<HTMLDetailsElement>(null);
   const [edges, setEdges] = useState<Edge[]>([]);
 
   // Rebuild React Flow nodes from the workflow, keeping measured sizes and the
@@ -71,24 +69,6 @@ function CanvasInner(props: WorkflowCanvasProps) {
   useEffect(() => {
     setNodes((prev) => {
       const prevById = new Map(prev.map((n) => [n.id, n]));
-      const gwPrev = prevById.get(GATEWAY_NODE_ID);
-      const gateway: GatewayFlowNode = {
-        id: GATEWAY_NODE_ID,
-        type: 'gateway',
-        position: gwPrev?.position ?? { x: 300, y: 180 },
-        measured: gwPrev?.measured,
-        data: {
-          ...gatewayStats,
-          enableTrsm,
-          onToggleTrsm,
-        },
-        deletable: false,
-        connectable: false,
-        selectable: false,
-        // Keep node focus out of tab order but interactive for clicks
-        focusable: false,
-        zIndex: 0,
-      };
       const routes = deriveEdges(workflow);
       const withOut = new Set(routes.map((r) => r.source_node_id));
       const withIn = new Set(routes.map((r) => r.target_node_id));
@@ -100,99 +80,135 @@ function CanvasInner(props: WorkflowCanvasProps) {
         selected: n.node_id === selectedNodeId,
         data: {
           config: n,
-          isEntry: n.node_id === workflow.entry_node_id,
           status: nodeStatuses?.[n.node_id] ?? 'idle',
           hasIncoming: withIn.has(n.node_id),
           hasOutgoing: withOut.has(n.node_id),
         },
       }));
-      return [gateway, ...agents];
+      return agents;
     });
-  }, [workflow, selectedNodeId, nodeStatuses, gatewayStats]);
+  }, [workflow, selectedNodeId, nodeStatuses]);
 
   useEffect(() => {
-    setEdges(
-      deriveEdges(workflow).map((e) => {
-        const d = routeDecisions?.[routeKey(e.source_node_id, e.target_node_id)];
-        const st = ROUTE_STYLE[d?.decision ?? 'configured'];
-        const label = d ? `${d.decision}${d.reasonCode ? ` · ${d.reasonCode}` : ''}` : 'configured route';
-        return {
-          id: edgeId(e.source_node_id, e.target_node_id),
-          source: e.source_node_id,
-          target: e.target_node_id,
-          label,
-          labelStyle: { fill: st.text, fontSize: 11, fontWeight: 600 },
-          labelBgStyle: { fill: st.bg, stroke: st.border },
-          labelBgPadding: [6, 3] as [number, number],
-          labelBgBorderRadius: 6,
-          style: { stroke: st.stroke, strokeWidth: d ? 2.5 : 2, strokeDasharray: st.dash },
-          markerEnd: { type: MarkerType.ArrowClosed, color: st.stroke },
-          ariaLabel: d
-            ? `Route from ${e.source_node_id} to ${e.target_node_id}: gateway decision ${d.decision}${d.reasonCode ? `, reason ${d.reasonCode}` : ''}`
-            : `Configured route from ${e.source_node_id} to ${e.target_node_id}`,
-        };
-      }),
-    );
-  }, [workflow, routeDecisions]);
+    const raw = deriveEdges(workflow);
+    const directedSet = new Set(raw.map((e) => `${e.source_node_id}->${e.target_node_id}`));
+    const seenPairs = new Set<string>();
+    const rank = (d?: string) => (d === 'BLOCK' ? 3 : d === 'QUARANTINE' ? 2 : d === 'REVIEW' ? 1 : d === 'ALLOW' ? 0 : -1);
+    const built: Edge[] = [];
+    for (const e of raw) {
+      const s = e.source_node_id;
+      const t = e.target_node_id;
+      const pairKey = s < t ? `${s}<->${t}` : `${t}<->${s}`;
+      if (seenPairs.has(pairKey)) continue;
+      seenPairs.add(pairKey);
+      const hasForward = directedSet.has(`${s}->${t}`);
+      const hasReverse = directedSet.has(`${t}->${s}`);
+      const bidirectional = hasForward && hasReverse;
+      const dFwd = routeDecisions?.[routeKey(s, t)];
+      const dRev = routeDecisions?.[routeKey(t, s)];
+      const d = rank(dRev?.decision) > rank(dFwd?.decision) ? dRev : (dFwd ?? dRev);
+      const liveForward = props.activeEdge?.[0] === s && props.activeEdge?.[1] === t;
+      const liveReverse = props.activeEdge?.[0] === t && props.activeEdge?.[1] === s;
+      const live = liveForward || liveReverse;
+      const color = d?.decision === 'ALLOW' || live ? '#259985' : '#79958e';
+      built.push({
+        id: edgeId(s, t),
+        type: 'handoff',
+        source: s,
+        target: t,
+        data: {
+          decision: d?.decision,
+          live,
+          liveReverse,
+          bidirectional,
+          inspect: () => {
+            props.onSelectNode(null);
+            props.onInspectEdge?.(s, t);
+          },
+        },
+        markerStart: hasReverse ? { type: MarkerType.ArrowClosed, color } : undefined,
+        markerEnd: hasForward ? { type: MarkerType.ArrowClosed, color } : undefined,
+        ariaLabel: d
+          ? `Route between ${s} and ${t}: gateway decision ${d.decision}${d.reasonCode ? `, reason ${d.reasonCode}` : ''}`
+          : bidirectional
+            ? `2-way route between ${s} and ${t}`
+            : `Configured route from ${s} to ${t}`,
+      });
+    }
+    setEdges(built);
+  }, [workflow, routeDecisions, props.activeEdge, props.onInspectEdge, props.onSelectNode]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<FlowNode>[]) => {
-      setNodes((nds) => applyNodeChanges(changes, nds));
-      for (const c of changes) {
+      const allowed = readOnly
+        ? changes.filter((c) => c.type !== 'remove' && c.type !== 'position')
+        : changes;
+      setNodes((nds) => applyNodeChanges(allowed, nds));
+      let newlySelected: string | null = null;
+      let deselectedCurrent = false;
+      for (const c of allowed) {
         // Keyboard moves (arrow keys) arrive as position changes with no drag in progress;
         // commit them so the next rebuild from the workflow does not snap the node back.
-        if (c.type === 'position' && c.position && !c.dragging && c.id !== GATEWAY_NODE_ID) {
+        if (!readOnly && c.type === 'position' && c.position && !c.dragging && c.id !== GATEWAY_NODE_ID) {
           props.onMoveNode(c.id, c.position);
         }
         if (c.type === 'select' && c.id !== GATEWAY_NODE_ID) {
-          if (c.selected) props.onSelectNode(c.id);
-          else if (c.id === selectedNodeId) props.onSelectNode(null);
+          if (c.selected) newlySelected = c.id;
+          else if (c.id === selectedNodeId) deselectedCurrent = true;
         }
       }
+      if (newlySelected) props.onSelectNode(newlySelected);
+      else if (deselectedCurrent) props.onSelectNode(null);
     },
-    [props, selectedNodeId],
+    [props, readOnly, selectedNodeId],
   );
 
   // Positions update locally while dragging; commit to the workflow on drop.
   const onNodeDragStop = useCallback(
     (_: unknown, node: FlowNode) => {
-      if (node.id !== GATEWAY_NODE_ID) props.onMoveNode(node.id, node.position);
+      if (!readOnly && node.id !== GATEWAY_NODE_ID) props.onMoveNode(node.id, node.position);
     },
-    [props],
+    [props, readOnly],
   );
 
   const onEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
-      setEdges((eds) => applyEdgeChanges(changes, eds));
+      const allowed = readOnly ? changes.filter((c) => c.type !== 'remove') : changes;
+      setEdges((eds) => applyEdgeChanges(allowed, eds));
     },
-    [],
+    [readOnly],
   );
 
   const onEdgesDelete = useCallback(
-    (deleted: Edge[]) => deleted.forEach((e) => props.onRemovePeer(e.source, e.target)),
-    [props],
+    (deleted: Edge[]) => {
+      if (!readOnly) deleted.forEach((e) => props.onRemovePeer(e.source, e.target));
+    },
+    [props, readOnly],
   );
 
   const onNodesDelete = useCallback(
-    (deleted: FlowNode[]) => props.onDeleteNodes(deleted.filter((n) => n.id !== GATEWAY_NODE_ID).map((n) => n.id)),
-    [props],
+    (deleted: FlowNode[]) => {
+      if (!readOnly) props.onDeleteNodes(deleted.filter((n) => n.id !== GATEWAY_NODE_ID).map((n) => n.id));
+    },
+    [props, readOnly],
   );
 
   const onConnect = useCallback(
     (c: Connection) => {
-      if (c.source && c.target && c.source !== GATEWAY_NODE_ID && c.target !== GATEWAY_NODE_ID) props.onAddPeer(c.source, c.target);
+      if (!readOnly && c.source && c.target && c.source !== GATEWAY_NODE_ID && c.target !== GATEWAY_NODE_ID) props.onAddPeer(c.source, c.target);
     },
-    [props],
+    [props, readOnly],
   );
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
+      if (readOnly) return;
       const role = e.dataTransfer.getData(ROLE_DRAG_TYPE) as AgentRole;
       if (!AGENT_ROLES.includes(role)) return;
       props.onAddNode(role, screenToFlowPosition({ x: e.clientX, y: e.clientY }));
     },
-    [props, screenToFlowPosition],
+    [props, readOnly, screenToFlowPosition],
   );
 
   // Click-to-add: place the node in the free spot nearest the centre of the view.
@@ -218,12 +234,12 @@ function CanvasInner(props: WorkflowCanvasProps) {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%' }}>
-      <NodePalette onAdd={addAtCenter} />
+    <div className="workflow-board">
       <div
         ref={wrapperRef}
         style={{ flex: 1, minHeight: 0 }}
         onDragOver={(e) => {
+          if (readOnly) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
         }}
@@ -233,6 +249,9 @@ function CanvasInner(props: WorkflowCanvasProps) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodesDelete={onNodesDelete}
@@ -241,16 +260,26 @@ function CanvasInner(props: WorkflowCanvasProps) {
         onConnect={onConnect}
         onPaneClick={() => props.onSelectNode(null)}
         // Selecting a route clears the node selection, so Delete removes only the route.
-        onEdgeClick={() => props.onSelectNode(null)}
+        onEdgeClick={(_,edge) => { props.onSelectNode(null); props.onInspectEdge?.(edge.source, edge.target); }}
         // The gateway is not selectable; clicking it clears the selection like the pane does.
         onNodeClick={(_, n) => n.id === GATEWAY_NODE_ID && props.onSelectNode(null)}
-        deleteKeyCode={['Delete', 'Backspace']}
-        colorMode="light"
-        style={{ background: "var(--canvas-bg)" }}
+        deleteKeyCode={readOnly ? null : ['Delete', 'Backspace']}
+
         fitView
         fitViewOptions={{ padding: 0.15 }}
       >
-        <Background gap={20} size={1.5} color="#c7d2fe" />
+        <Background gap={18} size={1.05} color="var(--graph-dot)" />
+        {!readOnly && (
+          <Panel position="top-left" className="board-tools">
+            <details ref={paletteRef}><summary><Plus size={14}/> Add agent</summary>
+              <NodePalette onAdd={role => {
+                addAtCenter(role);
+                if (paletteRef.current) paletteRef.current.open = false;
+              }}/>
+            </details>
+          </Panel>
+        )}
+        <Panel position="bottom-right"><GatewayStatus {...gatewayStats} enableTrsm={enableTrsm} onToggleTrsm={onToggleTrsm}/></Panel>
         <Controls showInteractive={false} />
       </ReactFlow>
       </div>

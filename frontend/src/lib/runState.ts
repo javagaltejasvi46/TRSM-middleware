@@ -30,7 +30,7 @@ export interface RouteDecision {
 }
 
 /** Events that record an agent's own action and its outcome (actor_id = the agent). */
-const OUTCOME_EVENTS = new Set(['message.delivered', 'message.blocked', 'message.quarantined', 'resource.executed', 'resource.blocked']);
+const OUTCOME_EVENTS = new Set(['message.delivered', 'message.blocked', 'message.quarantined', 'resource.executed', 'resource.failed', 'resource.blocked']);
 
 const SEVERITY: Partial<Record<PolicyDecisionEnum, { rank: number; status: AgentStatus }>> = {
   BLOCK: { rank: 3, status: 'blocked' },
@@ -76,8 +76,8 @@ export function deriveNodeStates(events: AuditEvent[], nodeIds: string[], runSta
     if (s.eventCount === 0) continue;
     if (worst[id] > 0) s.status = rankToStatus[worst[id]];
     else if (runStatus === 'failed') s.status = 'failed';
-    else if (runStatus === 'completed') s.status = 'completed';
-    else s.status = 'running';
+    else if (runStatus === 'running') s.status = 'running';
+    else s.status = 'completed';
   }
   return out;
 }

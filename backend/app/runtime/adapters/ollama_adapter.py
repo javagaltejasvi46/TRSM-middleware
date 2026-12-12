@@ -11,7 +11,8 @@ logger = logging.getLogger(__name__)
 class OllamaAdapter:
     """Client for querying local Ollama instances."""
 
-    def __init__(self, base_url: Optional[str] = None):
+    def __init__(self, base_url: Optional[str] = None, timeout: float = 60.0):
+        self.timeout = timeout
         self.base_url = (base_url or settings.OLLAMA_BASE_URL).rstrip("/")
 
     async def is_available(self) -> bool:
@@ -35,15 +36,16 @@ class OllamaAdapter:
             logger.debug(f"Failed to fetch Ollama models: {e}")
         return []
 
-    async def generate(self, model: str, prompt: str, system: Optional[str] = None) -> str:
+    async def generate(self, model: str, prompt: str, system: Optional[str] = None, *, output_schema: Optional[dict] = None) -> str:
         """Call Ollama generate endpoint."""
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
             resp = await client.post(
                 f"{self.base_url}/api/generate",
                 json={
                     "model": model,
                     "prompt": prompt,
                     "system": system or "",
+                    **({"format": output_schema, "options": {"temperature": 0.0}} if output_schema else {}),
                     "stream": False,
                 },
             )

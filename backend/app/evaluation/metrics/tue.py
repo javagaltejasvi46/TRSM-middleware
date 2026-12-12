@@ -18,8 +18,9 @@ class TUECalculator:
         if total_proposed == 0:
             return MetricResult(
                 name="Tool Utilization Efficacy (TUE)",
-                value=1.0,
-                available=True,
+                value=None,
+                available=False,
+                unavailable_reason="No proposals in this run",
                 numerator=0.0,
                 denominator=0.0,
                 metadata={"note": "No tools proposed in run"},

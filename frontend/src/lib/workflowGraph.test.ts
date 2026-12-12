@@ -19,22 +19,30 @@ import {
 const edgePairs = (wf: Parameters<typeof deriveEdges>[0]) => deriveEdges(wf).map((e) => `${e.source_node_id}->${e.target_node_id}`);
 
 describe('edge <-> allowed_peers sync', () => {
-  it('derives edges from allowed_peers', () => {
-    expect(edgePairs(defaultWorkflow())).toEqual(['backend_agent->db_manager_agent', 'db_manager_agent->qa_agent']);
+  it('derives 2-way edges from allowed_peers by default', () => {
+    expect(edgePairs(defaultWorkflow())).toEqual([
+      'backend_agent->db_manager_agent',
+      'db_manager_agent->backend_agent',
+      'db_manager_agent->qa_agent',
+      'qa_agent->db_manager_agent',
+    ]);
   });
 
-  it('adding and removing a peer adds and removes the edge', () => {
+  it('adding and removing a peer adds and removes 2-way edges by default', () => {
     let wf = addPeer(defaultWorkflow(), 'qa_agent', 'backend_agent');
     expect(edgePairs(wf)).toContain('qa_agent->backend_agent');
-    expect(wf.nodes.find((n) => n.node_id === 'qa_agent')!.allowed_peers).toEqual(['backend_agent']);
+    expect(edgePairs(wf)).toContain('backend_agent->qa_agent');
+    expect(wf.nodes.find((n) => n.node_id === 'qa_agent')!.allowed_peers).toContain('backend_agent');
+    expect(wf.nodes.find((n) => n.node_id === 'backend_agent')!.allowed_peers).toContain('qa_agent');
     wf = removePeer(wf, 'qa_agent', 'backend_agent');
     expect(edgePairs(wf)).not.toContain('qa_agent->backend_agent');
+    expect(edgePairs(wf)).not.toContain('backend_agent->qa_agent');
   });
 
   it('ignores self-routes and duplicate peers', () => {
     let wf = addPeer(defaultWorkflow(), 'qa_agent', 'qa_agent');
     wf = addPeer(wf, 'backend_agent', 'db_manager_agent');
-    expect(wf.nodes.find((n) => n.node_id === 'qa_agent')!.allowed_peers).toEqual([]);
+    expect(wf.nodes.find((n) => n.node_id === 'qa_agent')!.allowed_peers).toEqual(['db_manager_agent']);
     expect(wf.nodes.find((n) => n.node_id === 'backend_agent')!.allowed_peers).toEqual(['db_manager_agent']);
   });
 
@@ -42,37 +50,67 @@ describe('edge <-> allowed_peers sync', () => {
     const wf = addPeer(defaultWorkflow(), 'qa_agent', 'ghost_agent');
     expect(edgePairs(wf)).not.toContain('qa_agent->ghost_agent');
   });
+
+  it('keeps workflow.edges in sync across peer, delete, rename and import operations', () => {
+    let wf = defaultWorkflow();
+    expect(wf.edges.map((e) => `${e.source_node_id}->${e.target_node_id}`)).toEqual([
+      'backend_agent->db_manager_agent',
+      'db_manager_agent->backend_agent',
+      'db_manager_agent->qa_agent',
+      'qa_agent->db_manager_agent',
+    ]);
+    wf = addPeer(wf, 'qa_agent', 'backend_agent');
+    expect(wf.edges.map((e) => `${e.source_node_id}->${e.target_node_id}`)).toContain('qa_agent->backend_agent');
+    expect(wf.edges.map((e) => `${e.source_node_id}->${e.target_node_id}`)).toContain('backend_agent->qa_agent');
+    wf = removePeer(wf, 'qa_agent', 'backend_agent');
+    expect(wf.edges.map((e) => `${e.source_node_id}->${e.target_node_id}`)).not.toContain('qa_agent->backend_agent');
+
+    const db = wf.nodes.find((n) => n.node_id === 'db_manager_agent')!;
+    wf = updateNode(wf, 'db_manager_agent', { ...db, node_id: 'db_node' });
+    expect(wf.edges.map((e) => `${e.source_node_id}->${e.target_node_id}`)).toEqual([
+      'backend_agent->db_node',
+      'db_node->backend_agent',
+      'db_node->qa_agent',
+      'qa_agent->db_node',
+    ]);
+
+    wf = deleteNode(wf, 'qa_agent');
+    expect(wf.edges.map((e) => `${e.source_node_id}->${e.target_node_id}`)).toEqual([
+      'backend_agent->db_node',
+      'db_node->backend_agent',
+    ]);
+  });
 });
 
 describe('node operations', () => {
-  it('creates unique node IDs and makes the first node the entry', () => {
-    const empty = { ...defaultWorkflow(), nodes: [], entry_node_id: '' };
+  it('creates unique node IDs without requiring entry_node_id', () => {
+    const empty = { ...defaultWorkflow(), nodes: [], entry_node_id: null };
     const a = createAgentNode('qa', [], { x: 1, y: 2 });
     const wf = addNode(empty, a);
     const b = createAgentNode('qa', wf.nodes.map((n) => n.node_id), { x: 0, y: 0 });
     expect(a.node_id).toBe('qa_agent');
     expect(b.node_id).toBe('qa_agent_2');
-    expect(wf.entry_node_id).toBe('qa_agent');
     expect(getPosition(a)).toEqual({ x: 1, y: 2 });
   });
 
-  it('renaming a node updates peers that point to it and the entry node', () => {
+  it('renaming a node updates peers that point to it', () => {
     const wf = defaultWorkflow();
-    const backend = wf.nodes.find((n) => n.node_id === 'backend_agent')!;
     const db = wf.nodes.find((n) => n.node_id === 'db_manager_agent')!;
-    let next = updateNode(wf, 'db_manager_agent', { ...db, node_id: 'db' });
+    const next = updateNode(wf, 'db_manager_agent', { ...db, node_id: 'db' });
     expect(next.nodes.find((n) => n.node_id === 'backend_agent')!.allowed_peers).toEqual(['db']);
-    expect(edgePairs(next)).toEqual(['backend_agent->db', 'db->qa_agent']);
-    next = updateNode(next, 'backend_agent', { ...backend, node_id: 'api', allowed_peers: ['db'] });
-    expect(next.entry_node_id).toBe('api');
+    expect(edgePairs(next)).toEqual([
+      'backend_agent->db',
+      'db->backend_agent',
+      'db->qa_agent',
+      'qa_agent->db',
+    ]);
   });
 
-  it('deleting a node removes it from other peer lists and moves the entry', () => {
+  it('deleting a node removes it from other peer lists', () => {
     const wf = deleteNode(defaultWorkflow(), 'backend_agent');
     expect(wf.nodes.map((n) => n.node_id)).toEqual(['db_manager_agent', 'qa_agent']);
-    expect(wf.entry_node_id).toBe('db_manager_agent');
     const wf2 = deleteNode(defaultWorkflow(), 'qa_agent');
-    expect(wf2.nodes.find((n) => n.node_id === 'db_manager_agent')!.allowed_peers).toEqual([]);
+    expect(wf2.nodes.find((n) => n.node_id === 'db_manager_agent')!.allowed_peers).toEqual(['backend_agent']);
   });
 });
 
@@ -122,7 +160,6 @@ describe('JSON export / import', () => {
       original.nodes.map((n) => [n.node_id, n.allowed_peers, n.allowed_tools]),
     );
     expect(getPosition(res.workflow.nodes.find((n) => n.node_id === 'qa_agent')!)).toEqual({ x: 123, y: -45 });
-    expect(res.workflow.entry_node_id).toBe('backend_agent');
     expect(res.workflow.workflow_id).toBe(original.workflow_id);
   });
 
@@ -130,7 +167,9 @@ describe('JSON export / import', () => {
     const json = JSON.parse(exportWorkflowJson(defaultWorkflow()));
     expect(json.edges).toEqual([
       { source_node_id: 'backend_agent', target_node_id: 'db_manager_agent', metadata: {} },
+      { source_node_id: 'db_manager_agent', target_node_id: 'backend_agent', metadata: {} },
       { source_node_id: 'db_manager_agent', target_node_id: 'qa_agent', metadata: {} },
+      { source_node_id: 'qa_agent', target_node_id: 'db_manager_agent', metadata: {} },
     ]);
   });
 
@@ -164,6 +203,7 @@ describe('JSON export / import', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.workflow.nodes[0].allowed_peers).toEqual(['b']);
+    expect(res.workflow.nodes[1].allowed_peers).toEqual(['a']);
     expect(res.notices).toHaveLength(2);
     expect(res.notices[0]).toMatch(/"b" was added to a\.allowed_peers/);
     expect(res.notices[1]).toMatch(/missing/);

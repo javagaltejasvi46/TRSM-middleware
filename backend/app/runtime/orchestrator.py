@@ -56,8 +56,8 @@ class Orchestrator:
         total_tool_calls = 0
         blocked_actions = 0
 
-        # Start with entry node
-        current_node_id = workflow.entry_node_id
+        # Start with entry node if provided, otherwise first node in workflow
+        current_node_id = workflow.entry_node_id or (workflow.nodes[0].node_id if workflow.nodes else "")
         current_payload = initial_task
         visited_nodes: List[str] = []
 

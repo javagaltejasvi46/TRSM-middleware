@@ -77,6 +77,14 @@ describe('deriveNodeStates', () => {
     expect(s.backend_agent.status).toBe('completed');
     expect(s.qa_agent.status).toBe('completed');
   });
+
+  it('does not leave participating agents running when run status is review', () => {
+    const events = [ev({ event_type: 'message.delivered', actor_id: 'backend_agent', target_id: 'qa_agent', policy_decision: 'ALLOW' })];
+    const s = deriveNodeStates(events, NODES, 'review');
+    expect(s.backend_agent.status).toBe('completed');
+    expect(s.qa_agent.status).toBe('completed');
+    expect(deriveNodeStates(events, NODES, 'running').backend_agent.status).toBe('running');
+  });
 });
 
 describe('deriveRouteDecisions', () => {

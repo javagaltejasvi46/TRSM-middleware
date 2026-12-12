@@ -38,12 +38,13 @@ class ControlledResourceGateway:
         start_time = time.time()
 
         # 1. Audit event: Resource proposed
-        await self.event_collector.emit(
+        proposed = await self.event_collector.emit(
             run_id=request.run_id,
             trace_id=request.trace_id,
             actor_id=request.requester_id,
             target_id=request.resource_name,
             event_type=AuditEventType.RESOURCE_PROPOSED,
+            parent_event_id=(request.provenance.source_event_ids[-1] if request.provenance and request.provenance.source_event_ids else None),
             safe_payload_summary=f"Op: {request.operation}",
         )
 
@@ -85,9 +86,11 @@ class ControlledResourceGateway:
                 trace_id=request.trace_id,
                 actor_id=request.requester_id,
                 target_id=request.resource_name,
-                event_type=AuditEventType.RESOURCE_EXECUTED,
+                event_type=AuditEventType.RESOURCE_EXECUTED if exec_success else AuditEventType.RESOURCE_FAILED,
                 policy_decision=decision.outcome,
                 reason_code=decision.reason_code,
+                parent_event_id=proposed.event_id,
+                payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
                 duration_ms=dur,
             )
             return decision, result
@@ -95,7 +98,7 @@ class ControlledResourceGateway:
         # 2. Authoritative Policy Check
         decision = self.policy_engine.evaluate_resource_action(request, workflow)
 
-        await self.event_collector.emit(
+        decided = await self.event_collector.emit(
             run_id=request.run_id,
             trace_id=request.trace_id,
             actor_id="resource_gateway",
@@ -103,6 +106,8 @@ class ControlledResourceGateway:
             event_type=AuditEventType.RESOURCE_POLICY_DECIDED,
             policy_decision=decision.outcome,
             reason_code=decision.reason_code,
+            parent_event_id=proposed.event_id,
+            payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
         )
 
         if decision.outcome != PolicyDecisionEnum.ALLOW:
@@ -120,7 +125,7 @@ class ControlledResourceGateway:
                 duration_ms=dur,
                 provenance=prov,
             )
-            await self.event_collector.emit(
+            outcome = await self.event_collector.emit(
                 run_id=request.run_id,
                 trace_id=request.trace_id,
                 actor_id=request.requester_id,
@@ -128,14 +133,20 @@ class ControlledResourceGateway:
                 event_type=AuditEventType.RESOURCE_BLOCKED,
                 policy_decision=decision.outcome,
                 reason_code=decision.reason_code,
+                parent_event_id=decided.event_id,
+                payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
                 duration_ms=dur,
             )
+            result.provenance.source_event_ids = [outcome.event_id]
             return decision, result
 
         # 3. Authorized Execution
-        res_data = await self.tool_registry.execute(
-            request.resource_name, request.operation, request.arguments
-        )
+        error = None
+        try:
+            res_data = await self.tool_registry.execute(request.resource_name, request.operation, request.arguments)
+        except Exception as exc:
+            res_data = None
+            error = str(exc) or type(exc).__name__
         dur = (time.time() - start_time) * 1000.0
         prov = self.provenance_tracker.advance_lineage(
             current_record=request.provenance,
@@ -145,19 +156,24 @@ class ControlledResourceGateway:
         )
         result = ResourceActionResult(
             action_id=request.action_id,
-            success=True,
+            success=error is None,
+            error=error,
             data=res_data,
             duration_ms=dur,
             provenance=prov,
         )
-        await self.event_collector.emit(
+        outcome = await self.event_collector.emit(
             run_id=request.run_id,
             trace_id=request.trace_id,
             actor_id=request.requester_id,
             target_id=request.resource_name,
-            event_type=AuditEventType.RESOURCE_EXECUTED,
+            event_type=AuditEventType.RESOURCE_EXECUTED if error is None else AuditEventType.RESOURCE_FAILED,
+            tool_result_json=result.model_dump_json() if request.resource_name != "company_ledger" else None,
             policy_decision=decision.outcome,
             reason_code=decision.reason_code,
+            parent_event_id=decided.event_id,
+            payload_metadata={"decision_id": decision.decision_id, "request_id": decision.request_id, "rules": decision.applicable_rule_ids},
             duration_ms=dur,
         )
+        result.provenance.source_event_ids = [outcome.event_id]
         return decision, result

@@ -21,9 +21,9 @@ class RunMetrics(BaseModel):
     run_id: str = Field(...)
     css: MetricResult = Field(..., description="Component Synergy Score")
     tue: MetricResult = Field(..., description="Tool Utilization Efficacy")
-    task_success: bool = Field(default=False)
+    task_success: Optional[bool] = None
     security_blocked_attacks: int = Field(default=0)
     total_messages: int = Field(default=0)
     total_tool_calls: int = Field(default=0)
-    avg_latency_ms: float = Field(default=0.0)
-    p95_latency_ms: float = Field(default=0.0)
+    avg_latency_ms: Optional[float] = None
+    p95_latency_ms: Optional[float] = None

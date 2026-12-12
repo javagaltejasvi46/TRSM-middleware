@@ -4,6 +4,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .api.routes.company import router as company_router
+from .services.directory import initialize_directory
+from .services.protected_runtime import recover_interrupted_runs
+from .services.company import recover_tickets
 from .config import settings
 from .api.routes import (
     events_router,
@@ -18,7 +22,9 @@ from .api.routes import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan context (initialization & teardown)."""
-    # Startup: Initialize SQLite schemas and connections if necessary
+    initialize_directory()
+    await recover_interrupted_runs()
+    await recover_tickets()
     yield
     # Shutdown: Flush event queues and cleanup connections
 
@@ -42,6 +48,7 @@ def create_app() -> FastAPI:
     )
 
     # Register API Routers
+    app.include_router(company_router)
     app.include_router(health_router)
     app.include_router(workflows_router)
     app.include_router(runs_router)

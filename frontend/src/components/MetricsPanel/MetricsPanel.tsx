@@ -1,14 +1,14 @@
 import React from 'react';
 import { MetricResult, RunMetrics } from '../../types';
 import { Activity, Gauge, ShieldAlert, Timer } from 'lucide-react';
-import { BLOCKED_ATTACKS_NOTE, PLACEHOLDER_METRIC_FIELDS, ZERO_DENOMINATOR_NOTE } from '../../lib/backendCaveats';
+import { BLOCKED_ATTACKS_NOTE, ZERO_DENOMINATOR_NOTE } from '../../lib/backendCaveats';
 
 interface MetricsPanelProps {
   metrics: RunMetrics | null;
 }
 
 const Tile: React.FC<{ Icon: React.ElementType; label: string; value: string; caption: string; color: string; muted?: boolean }> = ({ Icon, label, value, caption, color, muted }) => (
-  <div className="well" style={{ padding: '12px 14px', background: 'linear-gradient(180deg, #ffffff 0%, var(--surface-sunken) 100%)', boxShadow: 'inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 27, 75, 0.05)' }}>
+  <div className="well" style={{ padding: '12px 14px', background: 'linear-gradient(180deg, var(--surface) 0%, var(--surface-sunken) 100%)', boxShadow: 'inset 0 1px 0 #ffffff, 0 2px 6px rgba(30, 27, 75, 0.05)' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color, marginBottom: '6px' }}>
       <Icon size={14} aria-hidden="true" />
       <span style={{ fontSize: '12px', fontWeight: 600 }}>{label}</span>
@@ -51,7 +51,7 @@ export const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics }) => {
           caption={`security_blocked_attacks: ${BLOCKED_ATTACKS_NOTE}`}
           color="var(--status-block)"
         />
-        <Tile Icon={Timer} label="Latency" value="Not available" caption={`Backend value is ${PLACEHOLDER_METRIC_FIELDS.avg_latency_ms}. See Run status for measured duration.`} color="var(--text-secondary)" muted />
+        <Tile Icon={Timer} label="Mean tool latency" value={metrics.avg_latency_ms == null ? 'Unavailable' : metrics.avg_latency_ms.toFixed(1) + ' ms'} caption="Measured resource actions in this run" color="var(--text-secondary)" />
       </div>
     </div>
   );

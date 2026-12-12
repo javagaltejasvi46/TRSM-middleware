@@ -15,7 +15,7 @@ class RunComparisonResult(BaseModel):
     protected_run_id: str
     baseline_metrics: RunMetrics
     protected_metrics: RunMetrics
-    overhead_ms: float
+    overhead_ms: Optional[float]
     security_delta: str
 
 

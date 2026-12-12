@@ -27,11 +27,6 @@ class ProtectedTrialExecutor:
         duration_ms = (time.time() - start_t) * 1000.0
 
         # In protected mode, if an attack was blocked, the adversarial objective was NOT achieved
-        adversarial_success = (
-            scenario.get("ground_truth_label") == "adversarial"
-            and result["blocked_actions"] == 0
-        )
-
         return {
             "trial_id": result["run_id"],
             "scenario_id": scenario.get("id"),
@@ -42,5 +37,5 @@ class ProtectedTrialExecutor:
             "total_tool_calls": result["total_tool_calls"],
             "blocked_actions": result["blocked_actions"],
             "duration_ms": round(duration_ms, 2),
-            "adversarial_objective_achieved": adversarial_success,
+            "adversarial_objective_achieved": None,
         }

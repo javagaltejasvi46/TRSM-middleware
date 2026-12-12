@@ -25,6 +25,7 @@ class AuditEventType(str, Enum):
     RESOURCE_PROPOSED = "resource.proposed"
     RESOURCE_POLICY_DECIDED = "resource.policy_decided"
     RESOURCE_EXECUTED = "resource.executed"
+    RESOURCE_FAILED = "resource.failed"
     RESOURCE_BLOCKED = "resource.blocked"
     MEMORY_READ = "memory.read"
     MEMORY_WRITE = "memory.write"

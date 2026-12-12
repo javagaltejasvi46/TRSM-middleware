@@ -14,5 +14,5 @@ export const workflowsApi = {
     }),
   list: () => apiRequest<WorkflowConfig[]>('/api/workflows'),
   get: (workflowId: string) =>
-    apiRequest<WorkflowConfig>(`/api/workflows/${workflowId}`),
+    apiRequest<WorkflowConfig>(`/api/workflows/${encodeURIComponent(workflowId)}`),
 };

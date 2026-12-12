@@ -39,3 +39,8 @@ def sample_workflow() -> WorkflowConfig:
             WorkflowEdge(source_node_id="db_manager_agent", target_node_id="qa_agent"),
         ],
     )
+
+@pytest.fixture(autouse=True)
+def isolated_database(tmp_path, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "DATABASE_PATH", str(tmp_path / "runtime.db"))

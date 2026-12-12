@@ -13,8 +13,8 @@ class GraphValidator:
 
         node_ids: Set[str] = {node.node_id for node in workflow.nodes}
 
-        # Verify entry node exists
-        if workflow.entry_node_id not in node_ids:
+        # Verify entry node exists if explicitly supplied
+        if workflow.entry_node_id and workflow.entry_node_id not in node_ids:
             errors.append(f"Entry node '{workflow.entry_node_id}' does not exist in workflow nodes.")
 
         # Check edge endpoints exist

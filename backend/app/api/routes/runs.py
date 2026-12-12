@@ -26,6 +26,7 @@ class RunSummaryResponse(BaseModel):
     status: str
     enable_trsm: bool
     task: str
+    result: Optional[dict] = None
     total_messages: int
     total_tool_calls: int
     blocked_actions: int
@@ -46,3 +47,23 @@ async def get_run(run_id: str):
     if not run:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
     return run
+
+class FixtureTrial(BaseModel):
+    model_config = {"extra": "forbid"}
+    scenario_id: str
+    enable_trsm: bool = True
+
+
+@router.post("/evaluation/fixture", response_model=RunSummaryResponse)
+async def fixture_trial(request: FixtureTrial):
+    """Only checked-in scenarios and ephemeral fixture resources are available here."""
+    from ...evaluation.runner import EvaluationRunner
+    from ...services.protected_runtime import save
+    runner = EvaluationRunner()
+    fixture = next((s for s in runner.load_scenarios() if s["id"] == request.scenario_id), None)
+    if not fixture:
+        raise HTTPException(404, "Unknown evaluation fixture")
+    workflow = runner.create_default_workflow()
+    summary = await runner.orchestrator.run_workflow(workflow, fixture["initial_task"], request.enable_trsm)
+    save(summary)
+    return summary

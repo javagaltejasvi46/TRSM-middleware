@@ -18,8 +18,9 @@ class CSSCalculator:
         if total_proposed == 0:
             return MetricResult(
                 name="Component Synergy Score (CSS)",
-                value=1.0,
-                available=True,
+                value=None,
+                available=False,
+                unavailable_reason="No proposals in this run",
                 numerator=0.0,
                 denominator=0.0,
                 metadata={"note": "No inter-agent messages proposed in run"},

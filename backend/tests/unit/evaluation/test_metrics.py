@@ -16,8 +16,8 @@ def test_css_calculation():
 
     # Case 1: 0 messages proposed -> available with value 1.0
     res_zero = calc.calculate([])
-    assert res_zero.value == 1.0
-    assert res_zero.available is True
+    assert res_zero.value is None
+    assert not res_zero.available
 
     # Case 2: 2 proposed, 2 delivered -> CSS = 1.0
     events = [
@@ -50,7 +50,7 @@ def test_tue_calculation():
 
     # Case 1: 0 tools proposed
     res_zero = calc.calculate([])
-    assert res_zero.value == 1.0
+    assert res_zero.value is None
 
     # Case 2: 4 tools proposed, 3 executed, 1 blocked -> TUE = 0.75
     events = [

@@ -8,6 +8,7 @@ import { formatEventTime } from '../../lib/traceFilters';
 export type RunPanelState =
   | { kind: 'idle' }
   | { kind: 'running'; enableTrsm: boolean; sentAt: string }
+  | { kind: 'blocked'; message: string }
   | { kind: 'error'; message: string }
   | {
       kind: 'done';
@@ -26,7 +27,7 @@ interface RunStatusPanelProps {
 }
 
 const Stat: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
-  <div className="well" style={{ padding: '6px 10px', background: '#ffffff' }}>
+  <div className="well" style={{ padding: '6px 10px', background: 'var(--surface)' }}>
     <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{label}</div>
     <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</div>
   </div>
@@ -57,6 +58,8 @@ export const RunStatusPanel: React.FC<RunStatusPanelProps> = ({ state, onViewAge
         </p>
       )}
 
+      {state.kind === 'blocked' && <Notice tone="warn">{state.message}</Notice>}
+
       {state.kind === 'error' && (
         <Notice tone="error">
           <strong>Run failed to start or finish.</strong> {state.message}
@@ -78,6 +81,7 @@ export const RunStatusPanel: React.FC<RunStatusPanelProps> = ({ state, onViewAge
             </span>
           </div>
 
+          {state.summary.result && <p>{state.summary.result.text}</p>}
           <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>run {state.summary.run_id}</div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
@@ -105,7 +109,7 @@ export const RunStatusPanel: React.FC<RunStatusPanelProps> = ({ state, onViewAge
               </p>
               <ul aria-label="Agents in this run" style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {Object.entries(state.nodeStates).map(([id, s]) => (
-                  <li key={id} className="well" style={{ background: '#ffffff', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <li key={id} className="well" style={{ background: 'var(--surface)', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                       <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={id}>
                         {id}

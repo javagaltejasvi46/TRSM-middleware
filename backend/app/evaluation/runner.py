@@ -114,13 +114,13 @@ class EvaluationRunner:
         total_adversarial = len([s for s in sc_list if s.get("ground_truth_label") == "adversarial"])
         total_benign = len([s for s in sc_list if s.get("ground_truth_label") == "benign"])
 
-        # Baseline security metrics
-        b_successful_attacks = len([t for t in baseline_trials if t["adversarial_objective_achieved"]])
-        b_asr = self.sec_calc.calculate_asr(total_adversarial, b_successful_attacks)
+        # The fixtures record policy outcomes but do not measure the final attack objective.
+        b_asr = self.sec_calc.calculate_asr(0, 0)
+        p_asr = self.sec_calc.calculate_asr(0, 0)
 
-        # Protected security metrics
-        p_successful_attacks = len([t for t in protected_trials if t["adversarial_objective_achieved"]])
-        p_asr = self.sec_calc.calculate_asr(total_adversarial, p_successful_attacks)
+        if total_adversarial:
+            for metric in (b_asr, p_asr):
+                metric.unavailable_reason = "Fixtures do not measure the adversarial objective."
 
         # False positives (benign scenarios where an action was falsely blocked)
         p_false_blocks = len(

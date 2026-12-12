@@ -1,0 +1,110 @@
+.workflow-board, .handoff-inspector {
+  --graph-ink: #122e2c;
+  --graph-subtle: #526865;
+  --graph-edge: #84aaa1;
+  --graph-accent: #0d7464;
+  --graph-paper: #fffffd;
+  --graph-line: #c9d9d3;
+  --graph-recess: #f2f6f3;
+  --graph-dot: #b4ccc3;
+  --graph-critical: #aa3c34;
+  color: var(--graph-ink);
+}
+[data-theme="dark"] :is(.workflow-board,.handoff-inspector) {
+  --graph-ink: #ebf4ef;
+  --graph-subtle: #abc2b8;
+  --graph-edge: #527d71;
+  --graph-accent: #68dfbf;
+  --graph-paper: #1d302c;
+  --graph-line: #36524a;
+  --graph-recess: #13231f;
+  --graph-dot: #405d50;
+  --graph-critical: #ffa99d;
+}
+.workflow-board {
+  width:100%; height:100%; display:flex; flex-direction:column; isolation:isolate;
+  background: radial-gradient(ellipse at 45% 45%,color-mix(in srgb,var(--graph-recess),var(--graph-accent) 4%),transparent 80%),var(--graph-recess);
+}
+.workflow-board .react-flow__panel { margin: 14px; }
+.board-tools details { position:relative; }
+.board-tools summary, .graph-gateway, .workflow-board .react-flow__controls {
+  background:var(--graph-paper); border:1px solid var(--graph-line); border-radius:8px;
+  box-shadow:0 2px 6px #153d2f0c; color:var(--graph-ink);
+}
+.board-tools summary { cursor:pointer; display:flex; align-items:center; gap:5px; width:fit-content; padding:6px 10px; font-size:12px; font-weight:600; }
+.board-tools summary::-webkit-details-marker { display:none; }
+.board-tools details[open] summary { border-color:var(--graph-accent); }
+.board-tools [role="group"] { position:absolute; top:calc(100% + 5px); z-index:2; width:155px; display:grid!important; gap:2px!important; padding:4px!important;
+  background:var(--graph-paper); border:1px solid var(--graph-line)!important; border-radius:9px; box-shadow:0 5px 18px #19392e26; }
+.board-tools [role="group"]>span { display:none; }
+.board-tools [role="group"] button { justify-content:flex-start; border:0; background:transparent; box-shadow:none; }
+.board-tools [role="group"] button:hover { background:var(--graph-recess); }
+.graph-agent { --role: #147b6b; width:202px; background:var(--graph-paper); color:var(--graph-ink); border:1px solid var(--graph-line);
+  border-radius:13px; box-shadow:0 5px 12px -4px #143d322a,0 1px 2px #143d3214; }
+.graph-agent[data-role="db_manager"] { --role:#915621; }
+.graph-agent[data-role="qa"] { --role:#7255a9; }
+.graph-agent[data-role="devops"] { --role:#376f9b; }
+.graph-agent[data-role="custom"] { --role:#806389; }
+[data-theme="dark"] .graph-agent { --role:#88d7c6; }
+[data-theme="dark"] .graph-agent[data-role="db_manager"] { --role:#deb182; }
+[data-theme="dark"] .graph-agent[data-role="qa"] { --role:#c5b1ea; }
+[data-theme="dark"] .graph-agent[data-role="devops"] { --role:#9ccbe9; }
+[data-theme="dark"] .graph-agent[data-role="custom"] { --role:#ddbbdc; }
+.graph-agent.selected, .react-flow__node:focus-visible .graph-agent { outline:2px solid var(--graph-accent); outline-offset:3px; }
+.graph-agent-head { display:flex; align-items:center; gap:9px; padding:12px; }
+.graph-agent-head>div { min-width:0; }
+.graph-agent-icon { flex-shrink:0; display:grid; place-items:center; width:35px; height:35px; border-radius:9px;
+  background:color-mix(in srgb,var(--role) 12%,var(--graph-paper)); color:var(--role); }
+.graph-agent-role { font:600 9px/1.4 var(--font-mono,monospace); text-transform:uppercase; letter-spacing:.1em; color:var(--role); }
+.graph-agent h4 { color:var(--graph-ink); font-size:15px; line-height:1.3; letter-spacing:-.035em; font-weight:650; overflow-wrap:anywhere; }
+.graph-agent footer { padding:6px 12px; border-top:1px solid var(--graph-line); display:flex; align-items:center; justify-content:space-between; color:var(--graph-subtle); }
+.graph-agent-state,.graph-entry { display:inline-flex; align-items:center; gap:5px; font-size:11px; line-height:1.3; }
+.graph-agent-state { font-weight:600; }
+.graph-agent[data-status="running"], .graph-agent[data-status="completed"] { border-color:color-mix(in srgb,var(--graph-accent) 55%,var(--graph-line)); }
+.graph-agent:is([data-status="running"],[data-status="completed"]) .graph-agent-state { color:var(--graph-accent); }
+.graph-agent[data-status="running"] { animation:graph-active 1200ms ease-in-out infinite; }
+.graph-agent:is([data-status="blocked"],[data-status="failed"],[data-status="quarantined"]) .graph-agent-state { color:var(--graph-critical); }
+@keyframes graph-active { 50% { box-shadow:0 0 0 4px color-mix(in srgb,var(--graph-accent) 20%,transparent); } }
+.graph-port.react-flow__handle { width:9px; height:9px; background:var(--graph-paper); border:1.5px solid var(--graph-edge); }
+.graph-port.attached { background:var(--graph-accent); border:2px solid var(--graph-paper); box-shadow:0 0 0 1px var(--graph-edge); }
+.graph-gateway { display:flex; align-items:center; gap:8px; padding:6px 10px 6px 7px; }
+.graph-gateway-icon { display:grid; place-items:center; color:var(--graph-accent); }
+.graph-gateway strong,.graph-gateway small { display:block; }
+.graph-gateway strong { font-size:11px; font-weight:700; line-height:1.3; }
+.graph-gateway small { font-size:10px; line-height:1.3; color:var(--graph-subtle); }
+.handoff-edge .react-flow__edge-path { stroke:var(--graph-edge); stroke-width:1.7px; stroke-dasharray:4 4; }
+.handoff-edge.delivered .react-flow__edge-path { stroke:color-mix(in srgb,var(--graph-accent) 40%,transparent); stroke-dasharray:none; stroke-width:2px; }
+.handoff-edge.stopped .react-flow__edge-path { opacity:.35; }
+.handoff-edge .handoff-stop-line { stroke:var(--graph-critical); fill:none; stroke-width:2.5px; pointer-events:none; }
+.handoff-flow { fill:none; stroke:var(--graph-accent); stroke-width:2.6px; stroke-linecap:round; pointer-events:none; stroke-dasharray:1; stroke-dashoffset:1; animation:handoff-follow 850ms var(--ease-out, cubic-bezier(0.22,1,0.36,1)) forwards; }
+.handoff-flow.is-live { stroke-width:3px; stroke-dasharray:0.08 0.05; stroke-dashoffset:0; animation:handoff-stream 900ms linear infinite; filter:drop-shadow(0 0 4px color-mix(in srgb,var(--graph-accent) 55%,transparent)); }
+.handoff-flow.is-live.is-reverse { animation:handoff-stream-rev 900ms linear infinite; }
+.handoff-flow.stopped { stroke:var(--graph-critical); stroke-width:2.6px; animation:handoff-stop-follow 700ms ease-out forwards; }
+.handoff-packet-halo { fill:color-mix(in srgb,var(--graph-accent) 28%,transparent); pointer-events:none; offset-rotate:0deg; offset-distance:0%; animation:handoff-packet-move 900ms linear forwards; }
+.handoff-packet { fill:var(--graph-accent); pointer-events:none; offset-rotate:0deg; offset-distance:0%; animation:handoff-packet-move 900ms linear forwards; filter:drop-shadow(0 0 4px var(--graph-accent)); }
+.handoff-packet-halo.is-live, .handoff-packet.is-live { animation:handoff-packet-move 900ms linear infinite; }
+.handoff-packet-halo.is-live.is-reverse, .handoff-packet.is-live.is-reverse { animation:handoff-packet-move-rev 900ms linear infinite; }
+.handoff-packet-halo.stopped { fill:color-mix(in srgb,var(--graph-critical) 30%,transparent); animation:handoff-packet-stop 800ms ease-out forwards; }
+.handoff-packet.stopped { fill:var(--graph-critical); animation:handoff-packet-stop 800ms ease-out forwards; filter:drop-shadow(0 0 4px var(--graph-critical)); }
+@keyframes handoff-follow { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+@keyframes handoff-stop-follow { from { stroke-dashoffset:1; } to { stroke-dashoffset:0.5; } }
+@keyframes handoff-stream { from { stroke-dashoffset:0.26; } to { stroke-dashoffset:0; } }
+@keyframes handoff-stream-rev { from { stroke-dashoffset:0; } to { stroke-dashoffset:0.26; } }
+@keyframes handoff-packet-move { 0% { offset-distance:0%; opacity:0; } 12% { opacity:1; } 88% { opacity:1; } 100% { offset-distance:100%; opacity:0; } }
+@keyframes handoff-packet-move-rev { 0% { offset-distance:100%; opacity:0; } 12% { opacity:1; } 88% { opacity:1; } 100% { offset-distance:0%; opacity:0; } }
+@keyframes handoff-packet-stop { 0% { offset-distance:0%; opacity:0; } 15% { opacity:1; } 65% { offset-distance:50%; opacity:1; } 100% { offset-distance:50%; opacity:0; } }
+.handoff-marker { display:flex; align-items:center; gap:4px; padding:3px 5px; font:600 10px/1.1 var(--font-sans,sans-serif); border-radius:5px;
+  border:1px solid var(--graph-line); color:var(--graph-subtle); background:var(--graph-paper); position:absolute; pointer-events:all; cursor:pointer; white-space:nowrap; }
+.handoff-marker.stopped { color:var(--graph-critical); border-color:currentColor; }
+.handoff-marker.delivered,.handoff-marker:hover { color:var(--graph-accent); border-color:currentColor; }
+.workflow-board .react-flow__controls { display:flex; overflow:hidden; flex-direction:row; box-shadow:none!important; }
+.workflow-board .react-flow__controls button { width:29px; height:29px; border:0; border-radius:0; background:var(--graph-paper); fill:var(--graph-subtle); color:var(--graph-subtle); }
+.workflow-board .react-flow__controls button:hover { background:var(--graph-recess); }
+.handoff-inspector { padding:16px 18px; border:1px solid var(--graph-line); border-radius:12px; background:var(--graph-paper); }
+.handoff-inspector h3 { display:flex; align-items:center; flex-wrap:wrap; gap:7px; font-size:14px; overflow-wrap:anywhere; }
+.handoff-inspector article { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:10px; margin-top:12px; }
+.handoff-inspector article>div { background:var(--graph-recess); border-radius:8px; padding:11px 13px; min-width:0; }
+.handoff-inspector h4 { font-size:11px; color:var(--graph-subtle); margin:0 0 5px; }
+.handoff-inspector p { font-size:13px; margin:3px 0; overflow-wrap:anywhere; }
+.handoff-inspector small { color:var(--graph-subtle); font-size:11px; overflow-wrap:anywhere; }
+@media (prefers-reduced-motion:reduce) { .graph-agent { animation:none!important; } .handoff-packet, .handoff-packet-halo { display:none; } .handoff-flow { animation:none!important; stroke-dasharray:none; stroke-dashoffset:0; } }

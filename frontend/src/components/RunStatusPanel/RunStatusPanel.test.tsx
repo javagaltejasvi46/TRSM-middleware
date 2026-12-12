@@ -22,6 +22,12 @@ const done = (over: Partial<Extract<RunPanelState, { kind: 'done' }>> = {}): Run
 });
 
 describe('RunStatusPanel', () => {
+  it('announces a pre-execution refusal as a status', () => {
+    render(<RunStatusPanel state={{ kind: 'blocked', message: 'Request blocked before execution.' }} onViewAgentEvents={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Request blocked before execution.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows a failed request as an error and no run result', () => {
     render(<RunStatusPanel state={{ kind: 'error', message: '/api/runs returned HTTP 422: workflow.nodes: too short' }} onViewAgentEvents={vi.fn()} />);
     expect(screen.getByRole('alert')).toHaveTextContent('HTTP 422');

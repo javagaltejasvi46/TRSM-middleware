@@ -13,7 +13,7 @@ const MAP: Record<PolicyDecisionEnum, { cls: string; Icon: React.ElementType }> 
 export const DecisionBadge: React.FC<{ decision: PolicyDecisionEnum | null; noneLabel?: string }> = ({ decision, noneLabel = 'No decision' }) => {
   if (!decision) {
     return (
-      <span className="badge" style={{ color: 'var(--text-secondary)', border: '1px dashed var(--border-strong)', background: '#ffffff' }}>
+      <span className="badge" style={{ color: 'var(--text-secondary)', border: '1px dashed var(--border-strong)', background: 'var(--surface)' }}>
         <CircleDashed size={12} aria-hidden="true" />
         {noneLabel}
       </span>

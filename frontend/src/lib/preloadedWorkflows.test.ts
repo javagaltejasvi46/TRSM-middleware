@@ -14,7 +14,6 @@ describe('preloadedWorkflows', () => {
       const { errors } = runPreChecks(item.workflow);
       expect(errors, `Workflow ${item.id} had precheck errors: ${errors.join(', ')}`).toEqual([]);
       expect(item.defaultTask.length).toBeGreaterThan(5);
-      expect(item.workflow.entry_node_id).toBeTruthy();
       expect(item.workflow.nodes.length).toBeGreaterThanOrEqual(2);
     }
   });

@@ -9,8 +9,7 @@ from ..schemas.policy import PolicyDecisionEnum
 from ..schemas.provenance import TrustLabel
 from .redaction import RedactionEngine
 
-# In-memory storage for MVP, backed by SQLite / repository
-_AUDIT_STORE: List[AuditEvent] = []
+from ..persistence.journal import connection
 
 
 class AuditEventCollector:
@@ -33,6 +32,7 @@ class AuditEventCollector:
         trust_labels: Optional[List[TrustLabel]] = None,
         safe_payload_summary: Optional[str] = None,
         payload_metadata: Optional[Dict[str, Any]] = None,
+        tool_result_json: Optional[str] = None,
     ) -> AuditEvent:
         """Create, sanitize, and store an audit event."""
         sanitized_summary = (
@@ -56,7 +56,10 @@ class AuditEventCollector:
             timestamp=datetime.now(timezone.utc),
         )
 
-        _AUDIT_STORE.append(event)
+        with connection() as db:
+            db.execute("INSERT INTO trsm_events VALUES (?,?,?)", (event.event_id, run_id, event.model_dump_json()))
+            if tool_result_json is not None:
+                db.execute("INSERT INTO trsm_tool_results VALUES (?,?)", (event.event_id, tool_result_json))
         return event
 
     def get_events_for_run(
@@ -66,7 +69,9 @@ class AuditEventCollector:
         actor_id: Optional[str] = None,
     ) -> List[AuditEvent]:
         """Query events for a run with optional filtering."""
-        results = [e for e in _AUDIT_STORE if e.run_id == run_id]
+        with connection() as db:
+            results = [AuditEvent.model_validate_json(row[0]) for row in db.execute(
+                "SELECT body FROM trsm_events WHERE run=? ORDER BY rowid", (run_id,))]
         if event_type:
             results = [e for e in results if e.event_type.value == event_type]
         if actor_id:

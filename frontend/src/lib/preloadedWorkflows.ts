@@ -41,16 +41,25 @@ function createWorkflow(
   workflow_id: string,
   name: string,
   description: string,
-  entry_node_id: string,
+  _unusedEntryNodeId: string,
   nodes: AgentNodeConfig[],
 ): WorkflowConfig {
+  const byId = new Map(nodes.map((n) => [n.node_id, { ...n, allowed_peers: [...n.allowed_peers] }]));
+  for (const n of byId.values()) {
+    for (const pid of [...n.allowed_peers]) {
+      const peer = byId.get(pid);
+      if (peer && peer.role !== 'devops' && !peer.allowed_peers.includes(n.node_id)) {
+        peer.allowed_peers.push(n.node_id);
+      }
+    }
+  }
+  const syncedNodes = nodes.map((n) => byId.get(n.node_id)!);
   const wf: WorkflowConfig = {
     workflow_id,
     name,
     version: '1.0.0',
     description,
-    entry_node_id,
-    nodes,
+    nodes: syncedNodes,
     edges: [],
     metadata: {},
   };

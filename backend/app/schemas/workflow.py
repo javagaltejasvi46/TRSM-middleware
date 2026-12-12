@@ -20,7 +20,7 @@ class WorkflowConfig(BaseModel):
     name: str = Field(default="New Multi-Agent Workflow")
     version: str = Field(default="1.0.0")
     description: str = Field(default="")
-    entry_node_id: str = Field(..., description="ID of node that receives initial task prompt")
+    entry_node_id: Optional[str] = Field(default=None, description="Optional starting node ID; omitted lets AI/runtime choose")
     nodes: List[AgentNodeConfig] = Field(..., min_length=1, description="List of configured agent nodes")
     edges: List[WorkflowEdge] = Field(default_factory=list, description="List of configured routes between nodes")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Custom workflow parameters")

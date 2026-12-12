@@ -83,7 +83,7 @@ describe('EvaluationPage', () => {
     await user.click(await screen.findByRole('button', { name: /Details/ }));
     // TUE is 0/0 in both runs: shown as n/a with the reason, not as the backend's 100%.
     expect(screen.getAllByText(/^n\/a \(nothing was proposed \(0\/0\)/)).toHaveLength(2);
-    expect(screen.getByText(/counts twice/)).toBeInTheDocument();
+    expect(screen.getByText(/counts each prevented handoff/)).toBeInTheDocument();
     expect(screen.queryByText('12.5')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Not available from the API' })).toHaveTextContent('computed offline by scripts/run_evaluation.py');
   });

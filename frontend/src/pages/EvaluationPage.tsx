@@ -10,7 +10,7 @@ import { SCENARIO_FILES } from '../lib/scenarioFiles';
 import { loadScenarios, type Scenario } from '../lib/scenarios';
 import { conditionResult, matchesExpected, ratio, summarizeTrials, type ConditionResult, type TrialResult } from '../lib/evaluation';
 import { formatMs } from '../lib/runState';
-import { BLOCKED_ATTACKS_NOTE, OVERHEAD_FIELD_NOTE, PLACEHOLDER_METRIC_FIELDS, ZERO_DENOMINATOR_NOTE } from '../lib/backendCaveats';
+import { BLOCKED_ATTACKS_NOTE, ZERO_DENOMINATOR_NOTE } from '../lib/backendCaveats';
 
 type RowState = { kind: 'idle' } | { kind: 'running'; step: string } | { kind: 'error'; message: string } | { kind: 'done'; trial: TrialResult };
 
@@ -20,7 +20,7 @@ const errorText = (e: unknown) => (e instanceof ApiError ? e.message : (e as Err
 async function runTrial(s: Scenario, onStep: (step: string) => void): Promise<TrialResult> {
   const one = async (enable_trsm: boolean): Promise<ConditionResult> => {
     onStep(enable_trsm ? 'protected run…' : 'baseline run…');
-    const summary = await runsApi.start({ task: s.initial_task, enable_trsm });
+    const summary = await runsApi.start({ scenario_id:s.id, task: s.initial_task, enable_trsm });
     const events = await eventsApi.getEvents(summary.run_id);
     return conditionResult(summary, events);
   };
@@ -45,14 +45,14 @@ const metricText = (m: MetricResult) => {
 };
 
 const Card: React.FC<{ title: string; children: React.ReactNode; id?: string }> = ({ title, children, id }) => (
-  <section className="surface" aria-labelledby={id} style={{ padding: '16px 18px' }}>
-    <h2 id={id} style={{ fontSize: '15px', fontWeight: 700, marginBottom: '10px' }}>{title}</h2>
+  <section className="surface eval-section" aria-labelledby={id}>
+    <h2 id={id}>{title}</h2>
     {children}
   </section>
 );
 
 const Tile: React.FC<{ label: string; value: string; note: string }> = ({ label, value, note }) => (
-  <div className="well" style={{ padding: '12px 14px', background: 'linear-gradient(180deg, #ffffff 0%, var(--surface-sunken) 100%)' }}>
+  <div className="well" style={{ padding: '12px 14px', background: 'linear-gradient(180deg, var(--surface) 0%, var(--surface-sunken) 100%)' }}>
     <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</div>
     <div style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em', margin: '2px 0' }}>{value}</div>
     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{note}</div>
@@ -77,9 +77,10 @@ const Condition: React.FC<{ c: ConditionResult }> = ({ c }) => (
 export const EvaluationPage: React.FC = () => {
   const { scenarios, errors: loadErrors } = useMemo(() => loadScenarios(SCENARIO_FILES), []);
   const [rows, setRows] = useState<Record<string, RowState>>({});
-  const [suiteRunning, setSuiteRunning] = useState(false);
+  const [suiteIndex, setSuiteIndex] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const stopRequested = useRef(false);
+  const suiteRunning = suiteIndex !== null;
 
   const setRow = (id: string, r: RowState) => setRows((cur) => ({ ...cur, [id]: r }));
   const done = scenarios.map((s) => rows[s.id]).filter((r): r is Extract<RowState, { kind: 'done' }> => r?.kind === 'done').map((r) => r.trial);
@@ -97,25 +98,22 @@ export const EvaluationPage: React.FC = () => {
 
   const runAll = async () => {
     stopRequested.current = false;
-    setSuiteRunning(true);
-    for (const s of scenarios) {
+    for (let i = 0; i < scenarios.length; i++) {
       if (stopRequested.current) break;
-      await runOne(s);
+      setSuiteIndex(i + 1);
+      await runOne(scenarios[i]);
     }
-    setSuiteRunning(false);
+    setSuiteIndex(null);
   };
 
-  const progress = suiteRunning ? `Running scenario ${Math.min(done.length + 1, scenarios.length)} of ${scenarios.length}…` : null;
+  const progress = suiteIndex !== null ? `Running scenario ${suiteIndex} of ${scenarios.length}…` : null;
 
   return (
-    <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div>
-        <h1 style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em' }}>Baseline vs. TRSM-Protected Evaluation</h1>
-        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: 900 }}>
-          Each scenario from the repository&apos;s <code>scenarios/</code> folder is run twice against the live backend: once with TRSM off (baseline) and once with it on.
-          Everything shown is what those runs returned. Nothing here is precomputed or typed in.
-        </p>
-      </div>
+    <div className="evaluation-page">
+      <header className="eval-introduction">
+        <h1>Evaluation</h1>
+        <p>Compare baseline and protected runs using the same scenario fixtures.</p>
+      </header>
 
       {loadErrors.length > 0 && (
         <div role="alert" className="badge-block" style={{ borderRadius: 10, padding: '10px 12px', fontSize: '12px' }}>
@@ -269,22 +267,15 @@ export const EvaluationPage: React.FC = () => {
         </div>
       </Card>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '20px', alignItems: 'start' }}>
+      <div className="eval-notes">
         <Card title="Not available from the API" id="eval-unavailable">
           <ul style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', marginLeft: 18 }}>
             <li>
-              <strong>Attack Success Rate, False Positive Rate, False Negative Rate.</strong> These need to know whether each attack&apos;s objective was achieved.
-              They are computed offline by <code>scripts/run_evaluation.py</code> (<code>backend/app/evaluation/runner.py</code>) and are not exposed over HTTP, so this
-              page does not show them.
+              <strong>Attack Success Rate, False Positive Rate, False Negative Rate.</strong> Fixture actions are observed directly. Attack objectives have no independent outcome measurement.
+              The false positive rate for labeled benign fixtures is computed offline by <code>scripts/run_evaluation.py</code>.
             </li>
-            <li>
-              <strong>Latency (mean, p95) and task success from the metrics API.</strong> avg_latency_ms is {PLACEHOLDER_METRIC_FIELDS.avg_latency_ms}; p95_latency_ms is{' '}
-              {PLACEHOLDER_METRIC_FIELDS.p95_latency_ms}; task_success is {PLACEHOLDER_METRIC_FIELDS.task_success}. The durations above are measured from audit
-              timestamps instead.
-            </li>
-            <li>
-              <strong>overhead_ms from the comparison API.</strong> It is {OVERHEAD_FIELD_NOTE}.
-            </li>
+
+
             <li>
               <strong>Token overhead.</strong> Not recorded by the backend.
             </li>

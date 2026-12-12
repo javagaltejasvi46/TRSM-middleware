@@ -8,15 +8,13 @@ import { AgentNodeConfig } from '../../types';
 
 const backend = defaultWorkflow().nodes[0];
 
-function setup(overrides: Partial<Pick<React.ComponentProps<typeof NodeConfigPanel>, 'node' | 'otherNodeIds' | 'isEntry'>> = {}) {
+function setup(overrides: Partial<Pick<React.ComponentProps<typeof NodeConfigPanel>, 'node' | 'otherNodeIds'>> = {}) {
   const props = {
     node: backend,
     otherNodeIds: ['db_manager_agent', 'qa_agent'],
-    isEntry: true,
     ...overrides,
     onApply: vi.fn<(next: AgentNodeConfig) => void>(),
     onDelete: vi.fn<() => void>(),
-    onSetEntry: vi.fn<() => void>(),
   };
   render(<NodeConfigPanel {...props} />);
   return { props, user: userEvent.setup() };
@@ -82,14 +80,12 @@ describe('NodeConfigPanel', () => {
     expect(props.onApply.mock.calls[0][0].allowed_peers).toEqual([]);
   });
 
-  it('Reset discards the draft; Delete and Set as entry call back', async () => {
-    const { user, props } = setup({ isEntry: false });
+  it('Reset discards the draft; Delete calls back', async () => {
+    const { user, props } = setup();
     await user.type(screen.getByLabelText('Display name'), ' X');
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByLabelText('Display name')).toHaveValue('Backend Agent');
-    await user.click(screen.getByRole('button', { name: /Set as entry/ }));
     await user.click(screen.getByRole('button', { name: /Delete node/ }));
-    expect(props.onSetEntry).toHaveBeenCalledTimes(1);
     expect(props.onDelete).toHaveBeenCalledTimes(1);
   });
 });
